@@ -44,9 +44,12 @@ for ($id = 1; $id -le 151; $id++) {
         try {
             Invoke-WebRequest -Uri $url -OutFile $temp -UseBasicParsing -TimeoutSec 45
             $bytes = [System.IO.File]::ReadAllBytes($temp)
+            if ($bytes.Length -lt 8) {
+                throw "Downloaded file is too small to be a PNG."
+            }
             $signature = "89504e470d0a1a0a"
             $actual = ([BitConverter]::ToString($bytes[0..7])).Replace("-", "").ToLowerInvariant()
-            if ($bytes.Length -lt 8 -or $actual -ne $signature) {
+            if ($actual -ne $signature) {
                 throw "Downloaded content is not a valid PNG."
             }
             Move-Item -LiteralPath $temp -Destination $target -Force
