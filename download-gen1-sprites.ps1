@@ -1,4 +1,4 @@
-# Download the 151 default front-facing Generation 1 Pokémon sprites from PokeAPI.
+# Download the 151 default front-facing Generation 1 Pokemon sprites from PokeAPI.
 # Compatible with Windows PowerShell 5.1 and PowerShell 7.
 $ErrorActionPreference = "Stop"
 
@@ -9,25 +9,25 @@ $ZipPath = Join-Path $BaseDir "Pokemon_Sprites_Gen1_$Stamp.zip"
 $ApiUrl = "https://pokeapi.co/api/v2/pokemon?limit=151&offset=0"
 $SpriteBase = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon"
 
-Write-Host "Fetching the official Gen 1 Pokédex names from PokeAPI..." -ForegroundColor Cyan
+Write-Host "Fetching the official Gen 1 Pokedex names from PokeAPI..." -ForegroundColor Cyan
 if ($PSVersionTable.PSVersion.Major -le 5) {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 }
 $catalog = Invoke-RestMethod -Uri $ApiUrl -Method Get -TimeoutSec 30
 if (-not $catalog.results -or $catalog.results.Count -ne 151) {
-    throw "PokeAPI did not return exactly 151 Pokémon. No archive was created."
+    throw "PokeAPI did not return exactly 151 Pokemon. No archive was created."
 }
 
 New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $report = New-Object System.Collections.Generic.List[string]
-$report.Add("# Pokémon Generation 1 — Default Sprites")
+$report.Add("# Pokemon Generation 1 - Default Sprites")
 $report.Add("")
-$report.Add("- 151 original-size PNG sprites, named by National Pokédex number.")
+$report.Add("- 151 original-size PNG sprites, named by National Pokedex number.")
 $report.Add("- Source: https://github.com/PokeAPI/sprites")
 $report.Add("- Sprite URL pattern: $SpriteBase/{id}.png")
 $report.Add("- These are default front-facing sprites, not face portraits.")
-$report.Add("- Check source repository notices and applicable Pokémon rights before redistribution or commercial use.")
+$report.Add("- Check source repository notices and applicable Pokemon rights before redistribution or commercial use.")
 $report.Add("")
 
 $failed = New-Object System.Collections.Generic.List[string]
