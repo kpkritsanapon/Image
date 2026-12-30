@@ -1,36 +1,38 @@
-name: Download Gen 1 Normal Portraits
+name: Download Gen 1 Pokémon Sprites (PokeAPI)
 
 on:
   push:
     branches: [main]
+    paths:
+      - ".github/workflows/download-gen1-portraits.yml"
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: gen1-pokemon-sprites
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - name: Checkout destination repository
+      - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Download SpriteCollab source
-        run: |
-          git clone --depth 1 https://github.com/PMDCollab/SpriteCollab.git /tmp/SpriteCollab
-
-      - name: Extract Gen 1 Normal portraits
+      - name: Download and package 151 default sprites
         run: |
           python - <<'PY'
           from pathlib import Path
-          import shutil
+          from urllib.request import Request, urlopen
+          import time
           import zipfile
 
           names = """Bulbasaur
@@ -185,46 +187,52 @@ jobs:
           Mewtwo
           Mew""".splitlines()
 
-          source = Path("/tmp/SpriteCollab/portrait")
-          out = Path("Pokemon_Portraits_Gen1")
-          out.mkdir(parents=True, exist_ok=True)
-          missing = []
-          for dex, name in enumerate(names, start=1):
-              src = source / f"{dex-1:04d}" / "Normal.png"
-              if not src.is_file():
-                  missing.append(f"#{dex:03d} {name}: {src}")
-                  continue
-              shutil.copy2(src, out / f"{dex:03d}_{name}.png")
+          out = Path("Pokemon_Sprites_Gen1")
+          out.mkdir(exist_ok=True)
+          for dex, name in enumerate(names, 1):
+              url = f"https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/{dex}.png"
+              request = Request(url, headers={"User-Agent": "Gen1SpriteArchive/1.0"})
+              for attempt in range(3):
+                  try:
+                      with urlopen(request, timeout=30) as response:
+                          data = response.read()
+                      if not data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+                          raise ValueError(f"Not a PNG: #{dex} {name}")
+                      (out / f"{dex:03d}_{name}.png").write_bytes(data)
+                      print(f"Downloaded {dex:03d}/151 {name} ({len(data)} bytes)")
+                      break
+                  except Exception:
+                      if attempt == 2:
+                          raise
+                      time.sleep(2 ** attempt)
 
-          if missing:
-              raise SystemExit("Missing source portraits:\\n" + "\\n".join(missing))
-          if len(list(out.glob("*.png"))) != 151:
-              raise SystemExit("Validation failed: expected exactly 151 PNG files")
+          pngs = list(out.glob("*.png"))
+          if len(pngs) != 151:
+              raise SystemExit(f"Expected 151 PNG files, got {len(pngs)}")
 
-          readme = """# Pokémon Generation 1 — Normal Portraits
+          readme = """# Pokémon Generation 1 — Default Sprites
 
-          - 151 individual PNG files, named by National Pokédex number.
-          - Source: https://github.com/PMDCollab/SpriteCollab
-          - Source paths: portrait/0000/Normal.png through portrait/0150/Normal.png
-          - These are the repository's Normal portrait files; no alternate emotions or shiny variants are included.
-          - Portraits are 40×40 pixels as documented by SpriteCollab.
-          - SpriteCollab submissions are distributed under CC BY-NC 4.0; use is non-commercial and requires appropriate credit. Review the source repository's current LICENSE.md and credit_names.txt before redistribution.
+          - 151 individual PNG sprites, ordered and named by National Pokédex number.
+          - Source: https://github.com/PokeAPI/sprites
+          - Source URL pattern: https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/{id}.png
+          - These are the default front-facing Pokémon sprites, not face portraits.
+          - PNG files are kept at their original dimensions.
+          - The PokeAPI sprites repository is distributed under CC0; Pokémon characters and trademarks remain the property of their respective rights holders. Check source repository notices and rights before redistribution or commercial use.
           """
-          (out / "README_CREDITS.txt").write_text(readme, encoding="utf-8")
-          shutil.copy2("/tmp/SpriteCollab/LICENSE.md", out / "SOURCE_LICENSE.md")
-          shutil.copy2("/tmp/SpriteCollab/credit_names.txt", out / "SOURCE_CREDIT_NAMES.txt")
+          (out / "README_SOURCE_AND_CREDITS.txt").write_text(readme, encoding="utf-8")
 
-          zip_path = Path("Pokemon_Portraits_Gen1.zip")
-          with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as z:
+          zip_path = Path("Pokemon_Sprites_Gen1.zip")
+          with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
               for file in sorted(out.iterdir()):
-                  z.write(file, arcname=f"{out.name}/{file.name}")
-          print(f"Created {len(names)} portraits and {zip_path.stat().st_size} bytes")
+                  archive.write(file, arcname=f"{out.name}/{file.name}")
+
+          print(f"SUCCESS: {len(pngs)} sprites packaged into {zip_path} ({zip_path.stat().st_size} bytes)")
           PY
 
-      - name: Commit portraits and ZIP to repository
+      - name: Commit sprites and ZIP
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Pokemon_Portraits_Gen1 Pokemon_Portraits_Gen1.zip
-          git commit -m "Add Gen 1 Normal Pokémon portraits"
+          git add Pokemon_Sprites_Gen1 Pokemon_Sprites_Gen1.zip
+          git commit -m "Add Pokémon Gen 1 default sprites from PokeAPI" || echo "No changes to commit"
           git push
