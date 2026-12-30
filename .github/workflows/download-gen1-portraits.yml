@@ -1,6 +1,8 @@
 name: Download Gen 1 Normal Portraits
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
